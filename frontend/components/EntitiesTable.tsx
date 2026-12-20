@@ -221,7 +221,7 @@ export function EntitiesTable({
       {isLoading && <p className="text-sm text-slate-400">Loading entities…</p>}
 
       {isError && (
-        <p className="text-sm text-red-600">
+        <p className="break-words text-sm text-red-600">
           Failed to load entities: {error?.message ?? "RPC error"}
         </p>
       )}
