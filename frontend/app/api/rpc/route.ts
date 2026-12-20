@@ -1,7 +1,16 @@
 // JSON-RPC proxy to Alchemy. Keeps the Alchemy URL (which embeds the API key)
 // on the server — the browser only ever talks to /api/rpc.
 
+import { createRpcForwarder } from "@/lib/rpc-upstream";
+
 const ALCHEMY_RPC_URL = process.env.ALCHEMY_RPC_URL;
+const forward = createRpcForwarder((body) =>
+  fetch(ALCHEMY_RPC_URL ?? "", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  }),
+);
 
 export async function POST(request: Request) {
   if (!ALCHEMY_RPC_URL) {
@@ -13,13 +22,9 @@ export async function POST(request: Request) {
 
   const body = await request.text();
 
-  const upstream = await fetch(ALCHEMY_RPC_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-  });
+  const upstream = await forward(body);
 
-  return new Response(await upstream.text(), {
+  return new Response(upstream.text, {
     status: upstream.status,
     headers: { "Content-Type": "application/json" },
   });

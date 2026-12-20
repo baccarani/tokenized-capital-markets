@@ -5,7 +5,17 @@ JP Morgan's deposit-token approach (Kinexys / JPM Coin). It shows how a Canadian
 bank can keep its existing core-banking infrastructure and **layer on-chain
 finance on top** of it.
 
-## Scope — Phase 1 only
+## Workspaces
+
+The dashboard includes a collapsible left navigation. **Tokenized Deposits**
+(`/`) opens the existing treasury PoC. **Tokenized Bonds** (`/bonds`) is a
+separate Canadian Bank A / Canadian Bank B workspace with deployed ERC-3643
+bonds, ERC-4337 smart accounts, atomic DvP, collateral financing, and lifecycle
+servicing on Sepolia. Private Besu networks and CCIP routing remain pending.
+See [the bonds integration notes](docs/tokenized-bonds.md) for terms, deployment,
+verification, and the scope of the PoC.
+
+## Deposit scope — Phase 1 only
 
 This PoC is deliberately scoped to the first phase: **internal treasury**.
 

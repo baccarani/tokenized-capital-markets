@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useSyncExternalStore } from "react";
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { sepolia } from "wagmi/chains";
 
 import { shortAddress } from "@/lib/format";
 import { Badge, Button } from "./ui";
 
-export type Role = "loading" | "treasury" | "entity" | "none";
+export type Role = "loading" | "treasury" | "entity" | "operator" | "none";
+
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 function RoleBadge({ role }: { role: Role }) {
+  if (role === "operator") return <Badge tone="blue">Bond operator</Badge>;
   if (role === "treasury") return <Badge tone="blue">Treasury</Badge>;
   if (role === "entity") return <Badge tone="green">Entity</Badge>;
   if (role === "none") return <Badge tone="slate">No on-chain role</Badge>;
@@ -22,8 +28,11 @@ export function ConnectButton({ role }: { role: Role }) {
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    subscribeToHydration,
+    clientSnapshot,
+    serverSnapshot,
+  );
 
   if (!mounted) {
     return <div className="text-right" />;
@@ -57,7 +66,14 @@ export function ConnectButton({ role }: { role: Role }) {
               >
                 <span className="flex items-center gap-2">
                   {connector.icon && (
-                    <img src={connector.icon} alt="" className="h-4 w-4" />
+                    <Image
+                      src={connector.icon}
+                      alt=""
+                      width={16}
+                      height={16}
+                      unoptimized
+                      className="h-4 w-4"
+                    />
                   )}
                   Connect {connector.name}
                 </span>
@@ -65,9 +81,7 @@ export function ConnectButton({ role }: { role: Role }) {
             ))}
           </div>
         )}
-        {error && (
-          <p className="mt-1 text-xs text-red-600">{error.message}</p>
-        )}
+        {error && <p className="mt-1 text-xs text-red-600">{error.message}</p>}
       </div>
     );
   }

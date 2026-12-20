@@ -2,11 +2,17 @@
   "name": "frontend",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint --max-warnings=0",
+    "test": "node --experimental-strip-types --test lib/*.test.ts",
+    "check": "npm run lint && npm test && npm run build",
+    "check:rpc": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/check-deposit-rpc.ts",
+    "check:bonds": "node --experimental-strip-types scripts/check-bond-rpc.ts",
+    "check:relay": "node --experimental-strip-types scripts/check-bond-relay.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.100.10",

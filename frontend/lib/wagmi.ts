@@ -10,7 +10,7 @@ export const wagmiConfig = createConfig({
   chains: [sepolia],
   ssr: true,
   transports: {
-    [sepolia.id]: http("/api/rpc"),
+    [sepolia.id]: http("/api/rpc", { timeout: 30_000 }),
   },
 });
 

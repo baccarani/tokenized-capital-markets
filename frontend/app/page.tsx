@@ -68,7 +68,7 @@ export default function Home() {
   return (
     <div className="min-h-full">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-slate-900">
               XYZ Tokenized Deposits
@@ -81,7 +81,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {!contractsConfigured ? (
           <NotConfigured />
         ) : (

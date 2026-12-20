@@ -27,10 +27,6 @@ function EntityRow({
   const committedRef = useRef(false);
 
   useEffect(() => {
-    if (tx.status === "success") {
-      setEditing(false);
-      setDeleteOpen(false);
-    }
     // Allow another attempt after a failed rename.
     if (tx.status === "error") committedRef.current = false;
   }, [tx.status]);
@@ -59,6 +55,7 @@ function EntityRow({
           args: [entity.address, trimmed],
         },
         "Rename entity",
+        () => setEditing(false),
       );
     } else {
       setEditing(false);
@@ -79,6 +76,7 @@ function EntityRow({
         args: [entity.address],
       },
       "Remove entity",
+      () => setDeleteOpen(false),
     );
   }
 
@@ -159,7 +157,7 @@ function EntityRow({
                     {entity.name}
                   </span>{" "}
                   still holds a tokenized-deposit balance. Burn or rebalance it
-                  to zero before removing the entity — a deregistered entity's
+                  to zero before removing the entity — a deregistered entity&apos;s
                   tokens are frozen permanently.
                 </p>
               ) : (
