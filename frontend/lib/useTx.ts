@@ -19,6 +19,7 @@ export function useTx() {
   async function send(
     params: Parameters<typeof writeContractAsync>[0],
     label: string,
+    onConfirmed?: () => void,
   ) {
     try {
       setStatus("pending");
@@ -41,6 +42,7 @@ export function useTx() {
       }
       setStatus("success");
       setMessage(`${label} confirmed.`);
+      onConfirmed?.();
       await queryClient.invalidateQueries();
     } catch (err) {
       setStatus("error");

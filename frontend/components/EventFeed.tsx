@@ -54,7 +54,7 @@ function describe(event: FeedEvent): Row | null {
 }
 
 export function EventFeed() {
-  const { data: events = [], isLoading } = useTokenEvents();
+  const { data: events = [], isLoading, isError, error } = useTokenEvents();
   const rows = events
     .map((event) => ({ event, row: describe(event) }))
     .filter((entry): entry is { event: FeedEvent; row: Row } =>
@@ -68,7 +68,13 @@ export function EventFeed() {
     >
       {isLoading && <p className="text-sm text-slate-400">Loading events…</p>}
 
-      {!isLoading && rows.length === 0 && (
+      {isError && (
+        <p className="break-words text-sm text-red-600">
+          Failed to load activity: {error?.message ?? "RPC error"}
+        </p>
+      )}
+
+      {!isLoading && !isError && rows.length === 0 && (
         <p className="text-sm text-slate-400">No activity yet.</p>
       )}
 

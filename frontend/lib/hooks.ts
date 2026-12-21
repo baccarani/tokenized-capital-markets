@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 
 import { contractsConfigured, deployBlock, depositToken, registry } from "./contracts";
+import { getEventsInChunks } from "./event-logs";
 
 export type RegisteredEntity = {
   address: `0x${string}`;
@@ -22,67 +23,13 @@ export function useRegisteredEntities() {
     queryKey: ["entities", registry.address],
     enabled: contractsConfigured && Boolean(client),
     queryFn: async (): Promise<RegisteredEntity[]> => {
-      const [registeredLogs, renamedLogs, deregisteredLogs] = await Promise.all([
-        client!.getContractEvents({
-          address: registry.address,
-          abi: registry.abi,
-          eventName: "EntityRegistered",
-          fromBlock: deployBlock,
-          toBlock: "latest",
-        }),
-        client!.getContractEvents({
-          address: registry.address,
-          abi: registry.abi,
-          eventName: "EntityNameChanged",
-          fromBlock: deployBlock,
-          toBlock: "latest",
-        }),
-        client!.getContractEvents({
-          address: registry.address,
-          abi: registry.abi,
-          eventName: "EntityDeregistered",
-          fromBlock: deployBlock,
-          toBlock: "latest",
-        }),
-      ]);
-
-      type RegistryLog = {
-        kind: "registered" | "renamed" | "deregistered";
-        blockNumber: bigint;
-        logIndex: number;
-        account?: `0x${string}`;
-        name?: string;
-        entityType?: number;
-      };
-
-      const events: RegistryLog[] = [];
-      for (const log of registeredLogs) {
-        events.push({
-          kind: "registered",
-          blockNumber: log.blockNumber ?? 0n,
-          logIndex: log.logIndex ?? 0,
-          account: log.args.account,
-          name: log.args.name ?? "",
-          entityType: Number(log.args.entityType ?? 0),
-        });
-      }
-      for (const log of renamedLogs) {
-        events.push({
-          kind: "renamed",
-          blockNumber: log.blockNumber ?? 0n,
-          logIndex: log.logIndex ?? 0,
-          account: log.args.account,
-          name: log.args.name ?? undefined,
-        });
-      }
-      for (const log of deregisteredLogs) {
-        events.push({
-          kind: "deregistered",
-          blockNumber: log.blockNumber ?? 0n,
-          logIndex: log.logIndex ?? 0,
-          account: log.args.account,
-        });
-      }
+      // Pin the upper bound so every page belongs to the same snapshot.
+      const toBlock = await client!.getBlockNumber({ cacheTime: 0 });
+      const events = await getEventsInChunks(
+        (range) =>
+          client!.getContractEvents({ ...registry, ...range, strict: true }),
+        { fromBlock: deployBlock, toBlock },
+      );
 
       events.sort((a, b) => {
         if (a.blockNumber !== b.blockNumber) {
@@ -93,19 +40,22 @@ export function useRegisteredEntities() {
 
       const byAddress = new Map<string, RegisteredEntity>();
       for (const event of events) {
-        if (!event.account) continue;
-        const key = event.account.toLowerCase();
-        if (event.kind === "registered") {
-          byAddress.set(key, {
-            address: event.account,
-            name: event.name ?? "",
-            entityType: event.entityType ?? 0,
-          });
-        } else if (event.kind === "renamed") {
-          const entity = byAddress.get(key);
-          if (entity && event.name !== undefined) entity.name = event.name;
-        } else {
-          byAddress.delete(key);
+        switch (event.eventName) {
+          case "EntityRegistered":
+            byAddress.set(event.args.account.toLowerCase(), {
+              address: event.args.account,
+              name: event.args.name,
+              entityType: Number(event.args.entityType),
+            });
+            break;
+          case "EntityNameChanged": {
+            const entity = byAddress.get(event.args.account.toLowerCase());
+            if (entity) entity.name = event.args.name;
+            break;
+          }
+          case "EntityDeregistered":
+            byAddress.delete(event.args.account.toLowerCase());
+            break;
         }
       }
 
@@ -122,13 +72,6 @@ export type FeedEvent = {
   args: Record<string, unknown>;
 };
 
-const TOKEN_EVENTS = [
-  "DepositMinted",
-  "Transfer",
-  "LiquidityRebalanced",
-  "DepositRedeemed",
-] as const;
-
 // The reconciliation trail: every mint, transfer, rebalance, and redemption.
 export function useTokenEvents() {
   const client = usePublicClient();
@@ -137,30 +80,29 @@ export function useTokenEvents() {
     queryKey: ["token-events", depositToken.address],
     enabled: contractsConfigured && Boolean(client),
     queryFn: async (): Promise<FeedEvent[]> => {
-      const batches = await Promise.all(
-        TOKEN_EVENTS.map((eventName) =>
-          client!.getContractEvents({
-            address: depositToken.address,
-            abi: depositToken.abi,
-            eventName,
-            fromBlock: deployBlock,
-            toBlock: "latest",
-          }),
-        ),
+      const toBlock = await client!.getBlockNumber({ cacheTime: 0 });
+      const logs = await getEventsInChunks(
+        (range) =>
+          client!.getContractEvents({ ...depositToken, ...range, strict: true }),
+        { fromBlock: deployBlock, toBlock },
       );
 
       const events: FeedEvent[] = [];
-      batches.forEach((logs, index) => {
-        for (const log of logs) {
-          events.push({
-            kind: TOKEN_EVENTS[index],
-            blockNumber: log.blockNumber ?? 0n,
-            txHash: log.transactionHash ?? "0x",
-            logIndex: log.logIndex ?? 0,
-            args: log.args as Record<string, unknown>,
-          });
+      for (const log of logs) {
+        switch (log.eventName) {
+          case "DepositMinted":
+          case "Transfer":
+          case "LiquidityRebalanced":
+          case "DepositRedeemed":
+            events.push({
+              kind: log.eventName,
+              blockNumber: log.blockNumber,
+              txHash: log.transactionHash,
+              logIndex: log.logIndex,
+              args: log.args,
+            });
         }
-      });
+      }
 
       events.sort((a, b) => {
         if (a.blockNumber !== b.blockNumber) {

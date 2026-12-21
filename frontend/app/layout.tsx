@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { AppShell } from "@/components/AppShell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,9 +15,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "XYZ Tokenized Deposits — Phase 1 PoC",
+  title: {
+    default: "XYZ Digital Assets — Proof of Concept",
+    template: "%s | XYZ Digital Assets",
+  },
   description:
-    "Internal-treasury tokenized deposit dashboard for the Phase 1 proof of concept.",
+    "XYZ proof-of-concept workspace for tokenized deposits and tokenized bonds.",
 };
 
 export default function RootLayout({
@@ -30,7 +34,9 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full" suppressHydrationWarning>
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
       </body>
     </html>
   );
