@@ -44,9 +44,13 @@ artifact; Sepolia reuses the canonical address after checking deployed code.
 | Bank B starting cash | CAD 10,000,000 simulated dCAD |
 | Bank A coupon reserve | CAD 2,115,000 simulated dCAD, covering five full coupons |
 
-The deployment mints to Bank A and stages the primary order by sending a real
-ERC-4337 operation containing approval plus escrow. Bank B can accept it in the
-UI. Both bank accounts have separate addresses, identities, balances, nonces,
+Deployment leaves zero supply and no orders. In the UI, Bank A explicitly reviews
+and signs **Issue bonds as Bank A**. A sponsored ERC-4337 operation atomically
+issues 10,000 bonds, approves escrow, and opens the 30-day primary offer. Only
+then does the UI reveal Bank B's acceptance step. Issuance is one-shot; a failed
+offer rolls back minting as well. Bank A's smart account or the issuer owner can
+call `issue()`; the paymaster sponsors issuance only from Bank A.
+Both bank accounts have separate addresses, identities, balances, nonces,
 and gas deposits. They deliberately share the existing testnet operator signer
 for this two-bank demonstration. This does not provide independent institutional
 custody, multisignature authorization, or recovery.
@@ -105,6 +109,13 @@ record exists. Public deployment data is written to
 `deployments/bonds-sepolia.json` and `frontend/lib/bonds/deployment.json`.
 The latter drives the UI. No deployment private key is put in the frontend.
 
+The previous already-issued Sepolia series is preserved in
+`deployments/bonds-sepolia-issued-<market>.json`. The explicit one-time migration
+`scripts/prepare-unissued-bonds.ts` creates a fresh token, compliance contract,
+market and paymaster while reusing the bank accounts, demo cash and eligibility
+registries. It never mints or stages an order, checkpoints setup transactions,
+and refuses to replace a series already configured for manual issuance.
+
 With the app running:
 
 ```sh
@@ -116,6 +127,8 @@ npm --prefix frontend run check:rpc
 `check:bonds` checks code, reconciled holdings, all three verified identities,
 account ownership/EntryPoint, sponsor and relayer funding, a confirmed sponsored
 execution receipt, and complete market logs through the app's actual `/api/rpc` proxy.
+An unissued series must have zero supply, zero orders and no issuance/trading
+events; the constructor's ownership event is expected.
 `check:rpc` independently verifies the original deposit dashboard.
 
 ## Sponsored gas and the simpler UI
@@ -155,6 +168,9 @@ approval through the actual app API: no bond/cash positions change, the signing
 wallet's ETH and bank prefund stay unchanged, and the sponsor deposit falls by
 exactly the receipt's `actualGasCost`. Its receipt is stored as `sponsoredProofTx`.
 An immediate duplicate request must reuse that receipt.
+For an unissued series, verification first simulates the complete sponsored
+issuance batch on Sepolia without sending it, so the actual issuance remains
+available to the user in the app.
 
 The UI opens with one overview, a three-step settlement flow, and the next action.
 Trading, collateral, servicing, addresses, receipts, and sponsor maintenance open
@@ -168,7 +184,8 @@ also reserves gas for EntryPoint validation and overhead; estimating only
 `handleOps` can falsely accept a gas limit where the outer transaction succeeds
 but its inner operation fails. Wallet signing includes exactly the eight fields
 in the v0.8 schema. The receipts panel preserves failed attempts, including the
-initial gas-budget test; the manifest identifies the successful staging receipt.
+initial gas-budget test on the archived series. New deployments do not stage
+an issuance during setup.
 
 ## Upstream sources and licenses
 

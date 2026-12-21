@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { network } from "hardhat";
 import { decodeEventLog, getAddress, getContract, type Hex } from "viem";
 import { signSponsoredOperation } from "./bonds/sponsored.js";
-import { contractCall, entryPointArtifact } from "./bonds/suite.js";
+import { contractCall, entryPointArtifact, trex } from "./bonds/suite.js";
 
 const manifest = new URL(
   "../frontend/lib/bonds/deployment.json",
@@ -45,8 +45,30 @@ const signerBalance = await client.getBalance({
   address: operator.account.address,
 });
 const sponsorBalance = await paymaster.read.getDeposit();
+if (d.issuanceMode === "manual") {
+  const market = await viem.getContractAt("BondMarket", d.market);
+  if (await market.read.issuedAt() === 0n) {
+    const token = getContract({ address: d.token, abi: trex.Token.abi, client: { public: client, wallet: operator } });
+    const { packed: issuance } = await signSponsoredOperation(
+      { client, operator, entryPoint, bankA }, d.paymaster, d.bankA,
+      [
+        contractCall(market, "issue", []),
+        contractCall(token, "approve", [d.market, 10_000n]),
+        contractCall(market, "openOrder", [d.bankB, 10_000n, 100_000n, (await client.getBlock()).timestamp + 30n * 86400n]),
+      ],
+    );
+    await client.simulateContract({
+      address: entryPoint.address, abi: entryPoint.abi, functionName: "handleOps",
+      args: [[issuance], d.relayer], account: d.relayer,
+      gas: 5_000_000n,
+    });
+    assert.equal(await market.read.issuedAt(), 0n);
+    assert.equal(await token.read.totalSupply(), 0n);
+    console.log("PASS: full sponsored issuance batch simulates on Sepolia; actual issuance remains for the user.");
+  }
+}
 // A zero approval verifies sponsorship without buying/selling, moving assets,
-// or changing the already staged primary offer.
+// issuing any bonds, or changing an existing primary offer.
 const { packed } = await signSponsoredOperation(
   { client, operator, entryPoint, bankA },
   d.paymaster,

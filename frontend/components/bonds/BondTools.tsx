@@ -584,7 +584,7 @@ export function BondTools({
               >
                 <dl className="space-y-3 text-sm">
                   {[
-                    ["Next coupon", date(data.nextCouponAt)],
+                    ["Next coupon", data.issuedAt === 0n ? "After issuance" : date(data.nextCouponAt)],
                     ["Periods paid", `${data.couponsPaid} / 5`],
                     ["Issuer cash reserve", money(data.cashA)],
                     ["Servicing allowance", money(data.servicingAllowance)],
@@ -638,7 +638,7 @@ export function BondTools({
                 subtitle="All five coupon periods must be serviced before principal redemption."
               >
                 <p className="mb-4 text-sm leading-6 text-slate-600">
-                  Matures {date(data.maturity)}. Redemption burns the holder’s
+                  {data.issuedAt === 0n ? "Matures five years from issuance" : `Matures ${date(data.maturity)}`}. Redemption burns the holder’s
                   bonds and transfers principal from Bank A atomically.
                 </p>
                 {unitsInput}

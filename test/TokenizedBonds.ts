@@ -13,7 +13,7 @@ import {
 
 describe("Tokenized bonds: upstream ERC-3643 + real ERC-4337 EntryPoint", async () => {
   const context = await network.create();
-  const s = await deployBondSuite(context);
+  const s = await deployBondSuite(context, { issue: true });
   const [owner, outsider] = await context.viem.getWalletClients();
   let snapshot = await context.networkHelpers.takeSnapshot();
   beforeEach(async () => {

@@ -59,7 +59,12 @@ contract BondPaymaster is BasePaymaster {
                 require(spender == market, "Spender not sponsored");
                 require(amount <= (call_.target == bond ? 10_000 : 1_211_500_000), "Approval limit exceeded");
             } else {
-                require(call_.target == market && _marketSelector(selector), "Protocol call not sponsored");
+                require(call_.target == market, "Protocol call not sponsored");
+                if (selector == bytes4(keccak256("issue()"))) {
+                    require(op.sender == bankA && call_.data.length == 4, "Issuer required");
+                } else {
+                    require(_marketSelector(selector), "Protocol call not sponsored");
+                }
             }
         }
         return (abi.encode(op.sender), 0);

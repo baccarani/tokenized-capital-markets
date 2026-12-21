@@ -14,7 +14,7 @@ import {
 
 describe("Bond paymaster: bounded sponsorship through real EntryPoint", async () => {
   const context = await network.create();
-  const s = await deployBondSuite(context);
+  const s = await deployBondSuite(context, { issue: true });
   const [owner, relayer] = await context.viem.getWalletClients();
   const paymaster = await context.viem.deployContract("BondPaymaster", [
     s.entryPoint.address,

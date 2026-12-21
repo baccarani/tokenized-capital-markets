@@ -117,7 +117,7 @@ try {
       blockNumber,
     });
   }
-  assert.ok(d.initialUserOperationTx, "Initial ERC-4337 staging is incomplete");
+  if (d.initialUserOperationTx) {
   const receipt = await client.getTransactionReceipt({
     hash: d.initialUserOperationTx as Hex,
   });
@@ -139,6 +139,9 @@ try {
     operation?.eventName === "UserOperationEvent" && operation.args.success,
     "No successful ERC-4337 receipt",
   );
+  } else {
+    assert.equal(d.issuanceMode, "manual", "Unstaged issuance must be explicit");
+  }
   assert.ok(d.paymaster && d.relayer && d.sponsoredProofTx, "Paymaster/relayer verification is incomplete");
   const deposit = await client.readContract({ address: address("paymaster"), abi: bondPaymasterAbi, functionName: "getDeposit", blockNumber });
   assert.ok(deposit > 0n, "Platform sponsor has no gas deposit");
@@ -164,16 +167,24 @@ try {
       }),
     { fromBlock: BigInt(d.deployBlock), toBlock: blockNumber },
   );
-  assert.ok(
-    events.some((event) => event.eventName === "BondsIssued"),
-    "Issuance event is missing",
-  );
-  assert.ok(
-    events.some((event) => event.eventName === "OrderOpened"),
-    "Primary escrow order is missing",
-  );
+  const marketRead = { address: address("market"), abi: bondMarketAbi, blockNumber };
+  const issuedAt = await client.readContract({ ...marketRead, functionName: "issuedAt" });
+  const orderCount = await client.readContract({ ...marketRead, functionName: "orderCount" });
+  if (issuedAt === 0n) {
+    assert.equal(d.issuanceMode, "manual");
+    assert.equal(supply, 0n, "An unissued series cannot have minted bonds");
+    assert.equal(orderCount, 0n, "An unissued series cannot have offers");
+    assert.equal(await client.readContract({ ...marketRead, functionName: "maturity" }), 0n);
+    assert.ok(
+      events.every((event) => event.eventName === "OwnershipTransferred"),
+      "Setup must not issue or offer bonds automatically",
+    );
+  } else {
+    assert.ok(events.some((event) => event.eventName === "BondsIssued"), "Issuance event is missing");
+    if (orderCount > 0n) assert.ok(events.some((event) => event.eventName === "OrderOpened"), "Escrow order event is missing");
+  }
   console.log(
-    `PASS: ${supply} bonds reconcile; all three identities verified; funded paymaster/relayer; actual sponsored ERC-4337 receipt confirmed; ${events.length} market events.`,
+    `PASS: ${supply} bonds reconcile (${issuedAt === 0n ? "awaiting user issuance" : "issued"}); all three identities verified; funded paymaster/relayer; actual sponsored ERC-4337 receipt confirmed; ${events.length} market events.`,
   );
 } catch (error) {
   const e = error as { shortMessage?: string; message?: string };

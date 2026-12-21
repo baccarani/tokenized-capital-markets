@@ -11,6 +11,8 @@ import {
 const file = new URL("../frontend/lib/bonds/deployment.json", import.meta.url);
 const record = new URL("../deployments/bonds-sepolia.json", import.meta.url);
 const d = JSON.parse(readFileSync(file, "utf8"));
+if (d.issuanceMode === "manual")
+  throw new Error("This series requires Bank A to issue and offer bonds explicitly in the app.");
 const { viem } = await network.create();
 const client = await viem.getPublicClient();
 if ((await client.getChainId()) !== 11155111 || d.chainId !== 11155111)

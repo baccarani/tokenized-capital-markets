@@ -10,7 +10,7 @@ import {
 } from "viem";
 import { ConnectButton } from "@/components/ConnectButton";
 import { Badge, Button, Card } from "@/components/ui";
-import { bondCashAbi, bondMarketAbi } from "@/lib/bonds/abi";
+import { bondCashAbi, bondMarketAbi, bondTokenAbi } from "@/lib/bonds/abi";
 import { bondDeployment } from "@/lib/bonds/config";
 import { useBondDashboard, useBondRelayerStatus } from "@/lib/bonds/hooks";
 import { useBondOperation } from "@/lib/bonds/actions";
@@ -71,6 +71,19 @@ export function BondWorkspace() {
       data.sponsor.relayerBalance > 0n,
   );
   const primary = data?.initialOrder;
+  const issued = Boolean(data && data.issuedAt > 0n);
+  const ownsIssuer = connected && same(address, data?.ownerA);
+  const canIssue = Boolean(
+    data &&
+      !issued &&
+      data.supply === 0n &&
+      ownsIssuer &&
+      sponsorReady &&
+      data.verifiedA &&
+      data.verifiedB &&
+      data.verifiedEscrow &&
+      !data.paused,
+  );
   const primaryOpen = primary?.[5] === 0;
   const primarySettled = primary?.[5] === 1;
   const primaryExpired = Boolean(
@@ -95,6 +108,40 @@ export function BondWorkspace() {
     same(address, data?.ownerA) ||
     same(address, data?.ownerB) ||
     same(address, d?.operator);
+
+  async function issueBonds() {
+    if (!d || !data || !canIssue) return;
+    await op.send(
+      d.bankA,
+      [
+        {
+          target: d.market,
+          value: 0n,
+          data: encodeFunctionData({ abi: bondMarketAbi, functionName: "issue" }),
+        },
+        {
+          target: d.token,
+          value: 0n,
+          data: encodeFunctionData({
+            abi: bondTokenAbi,
+            functionName: "approve",
+            args: [d.market, 10_000n],
+          }),
+        },
+        {
+          target: d.market,
+          value: 0n,
+          data: encodeFunctionData({
+            abi: bondMarketAbi,
+            functionName: "openOrder",
+            args: [d.bankB, 10_000n, data.faceValue, data.timestamp + 30n * 86400n],
+          }),
+        },
+      ],
+      "Issue bonds as Bank A",
+    );
+    setReviewing(false);
+  }
 
   async function acceptOffer() {
     if (!d || !primary || !canAccept) return;
@@ -220,9 +267,9 @@ export function BondWorkspace() {
                   </p>
                   <dl className="mt-6 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-3">
                     {[
-                      ["Bond issue", "$10 million"],
+                      [issued ? "Bond issue" : "Planned bond issue", "$10 million"],
                       ["Annual coupon", `${Number(data.couponBps) / 100}%`],
-                      ["Maturity", date(data.maturity)],
+                      ["Maturity", issued ? date(data.maturity) : "5 years from issuance"],
                     ].map(([label, value]) => (
                       <div key={label}>
                         <dt className="text-xs text-slate-500">{label}</dt>
@@ -243,9 +290,10 @@ export function BondWorkspace() {
                       "Bank B accepts the offer",
                       "Bonds and cash settle",
                     ].map((label, index) => {
-                      const complete = index === 0 || primarySettled;
+                      const complete = (index === 0 && issued) || primarySettled;
                       const current =
-                        index === 1 && primaryOpen && !primaryExpired;
+                        (index === 0 && !issued) ||
+                        (index === 1 && primaryOpen && !primaryExpired);
                       return (
                         <li key={label} className="flex items-center gap-3">
                           <span
@@ -270,7 +318,9 @@ export function BondWorkspace() {
                     })}
                   </ol>
                   <h3 className="text-lg font-semibold">
-                    {primarySettled
+                    {!issued
+                      ? "Start: Bank A issues the bonds"
+                      : primarySettled
                       ? "The primary exchange is complete"
                       : primaryOpen && !primaryExpired
                         ? "Next: Bank B accepts the offer"
@@ -279,12 +329,45 @@ export function BondWorkspace() {
                           : "Create a bond offer"}
                   </h3>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                    {primarySettled
+                    {!issued
+                      ? "No bonds have been issued yet. Bank A must authorize the issue before Bank B can accept the offer."
+                      : primarySettled
                       ? "The original bond sale settled successfully. You can now make another trade, use bonds as collateral, or review servicing."
                       : primaryOpen && primary
                         ? `${primary[2].toLocaleString("en-CA")} bonds are held in escrow. Bank B pays ${money(primary[3])} and receives the bonds in the same settlement transaction.`
                         : "The bonds are issued. Use the trading tool to offer available bonds to the other bank."}
                   </p>
+                  {!issued && (
+                    <div className="mt-5">
+                      {!reviewing ? (
+                        <Button disabled={!canIssue || op.pending} onClick={() => setReviewing(true)}>
+                          Issue bonds as Bank A
+                        </Button>
+                      ) : (
+                        <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
+                          <p className="text-sm font-medium text-slate-800">Review Bank A’s issuance</p>
+                          <p className="mt-2 text-sm text-slate-600">
+                            Create 10,000 bonds at $1,000 each and place them in escrow for Canadian Bank B. The offer lasts 30 days.
+                          </p>
+                          <p className="mt-2 text-xs text-slate-500">
+                            One wallet signature. The platform pays gas. Issuance and the offer complete together, or both revert.
+                          </p>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <Button loading={op.pending} disabled={!canIssue} onClick={() => void issueBonds()}>
+                              Sign & issue bonds
+                            </Button>
+                            <Button variant="ghost" disabled={op.pending} onClick={() => setReviewing(false)}>Go back</Button>
+                          </div>
+                        </div>
+                      )}
+                      {!ownsIssuer && (
+                        <p className="mt-3 text-xs text-slate-500">Connect Bank A’s operator wallet on Sepolia to issue the bonds.</p>
+                      )}
+                      {ownsIssuer && !sponsorReady && (
+                        <p className="mt-3 text-xs text-amber-700">Gas sponsorship is unavailable. Check platform funding in Technical details.</p>
+                      )}
+                    </div>
+                  )}
                   {primaryOpen && !primaryExpired && (
                     <div className="mt-5">
                       {!reviewing ? (
@@ -345,7 +428,7 @@ export function BondWorkspace() {
                       )}
                     </div>
                   )}
-                  {(!primaryOpen || primaryExpired) && (
+                  {issued && (!primaryOpen || primaryExpired) && (
                     <Button className="mt-5" onClick={() => setView("trading")}>
                       Open trading tool
                     </Button>

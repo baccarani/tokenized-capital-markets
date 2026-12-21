@@ -59,7 +59,8 @@ contract BondMarket is Ownable, ReentrancyGuard {
     function repoCount() external view returns (uint256) { return repos.length; }
     function nextCouponAt() public view returns (uint256) { return issuedAt == 0 || couponsPaid == 5 ? 0 : issuedAt + (couponsPaid + 1) * PERIOD; }
 
-    function issue() external onlyOwner nonReentrant {
+    function issue() external nonReentrant {
+        require(msg.sender == bankA || msg.sender == owner(), "Issuer required");
         require(issuedAt == 0 && bond.totalSupply() == 0, "Already issued");
         issuedAt = block.timestamp; maturity = block.timestamp + 5 * PERIOD;
         bond.mint(bankA, ISSUE_SIZE);

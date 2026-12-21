@@ -53,7 +53,7 @@ export const encodeBatch = (calls: BatchCall[]) =>
 
 export async function deployBondSuite(
   context: ChainContext,
-  { canonical = false, log = (_message: string) => {} } = {},
+  { canonical = false, issue = false, log = (_message: string) => {} } = {},
 ) {
   const { viem } = context;
   const client = await viem.getPublicClient();
@@ -219,9 +219,9 @@ export async function deployBondSuite(
   await confirm(await cash.write.mint([bankB.address, 1_000_000_000n]));
   // Explicit simulated reserve for five coupon payments; real cash is not used.
   await confirm(await cash.write.mint([bankA.address, 211_500_000n]));
-  await confirm(await market.write.issue());
+  if (issue) await confirm(await market.write.issue());
   const deploymentBlock = await client.getBlockNumber();
-  log("ERC-3643 suite issued and all three identities verified");
+  log(`ERC-3643 suite ${issue ? "issued" : "ready for issuance"}; all three identities verified`);
   return {
     client,
     operator,

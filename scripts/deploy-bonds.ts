@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { network } from "hardhat";
 import { parseEther } from "viem";
-import { contractCall, deployBondSuite, executeBank } from "./bonds/suite.js";
+import { deployBondSuite } from "./bonds/suite.js";
 
 const manifestPath = new URL(
   "../frontend/lib/bonds/deployment.json",
@@ -25,7 +25,7 @@ if (
   parseEther("0.05")
 )
   throw new Error("Insufficient testnet deployment balance.");
-const s = await deployBondSuite(context, { canonical: true, log: console.log });
+const s = await deployBondSuite(context, { canonical: true, issue: false, log: console.log });
 const issuedAt = await s.market.read.issuedAt();
 const manifest = {
   status: "deployed",
@@ -54,6 +54,7 @@ const manifest = {
   factory: s.factory.address,
   deployBlock: s.deploymentBlock.toString(),
   issuedAt: issuedAt.toString(),
+  issuanceMode: "manual",
   sameOperatorDemo: true,
   initialUserOperationTx: null as string | null,
 };
@@ -64,16 +65,4 @@ const save = () => {
   writeFileSync(recordPath, data);
 };
 save();
-console.log("Staging the primary issuance through a signed ERC-4337 operation");
-const receipt = await executeBank(s, s.bankA.address, [
-  contractCall(s.token, "approve", [s.market.address, 10_000n]),
-  contractCall(s.market, "openOrder", [
-    s.bankB.address,
-    10_000n,
-    100_000n,
-    issuedAt + 30n * 86400n,
-  ]),
-]);
-manifest.initialUserOperationTx = receipt.transactionHash;
-save();
-console.log(JSON.stringify(manifest, null, 2));
+console.log("Ready: issue bonds explicitly from the application. No bonds minted or escrowed during setup.");
