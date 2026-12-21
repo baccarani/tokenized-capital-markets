@@ -18,6 +18,7 @@ import {
   entryPointAbi,
 } from "../lib/bonds/abi.ts";
 import { getEventsInChunks } from "../lib/event-logs.ts";
+import { bondContractSections } from "../lib/bonds/deployed-contracts.ts";
 
 const d = JSON.parse(
   readFileSync(
@@ -37,18 +38,11 @@ const address = (key: string) => getAddress(d[key]);
 try {
   assert.equal(d.status, "deployed", "Bond deployment is incomplete");
   assert.equal(await client.getChainId(), 11155111, "RPC must serve Sepolia");
-  for (const key of [
-    "token",
-    "cash",
-    "market",
-    "registry",
-    "compliance",
-    "bankA",
-    "bankB",
-    "entryPoint",
-  ]) {
-    const code = await client.getCode({ address: address(key) });
-    assert.ok(code && code !== "0x", `${key} has no deployed bytecode`);
+  for (const section of bondContractSections) {
+    await Promise.all(section.contracts.map(async ({ key, label }) => {
+      const code = await client.getCode({ address: address(key) });
+      assert.ok(code && code !== "0x", `${label} has no deployed bytecode`);
+    }));
   }
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const readToken = {

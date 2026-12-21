@@ -32,6 +32,50 @@ The custom contracts use Solidity 0.8.28 and OpenZeppelin 5.6.1. Local integrati
 tests deploy the published `@account-abstraction/contracts@0.8.0` EntryPoint
 artifact; Sepolia reuses the canonical address after checking deployed code.
 
+## Contract count and reuse
+
+The UI inventory has 17 current dependency addresses, not 17 bond tokens or 17
+new deployments per issue. It includes the pre-existing canonical EntryPoint.
+The supported standards do not prescribe this exact address count.
+
+| Contracts | Count | Standard / role |
+| --- | --- | --- |
+| Token, compliance, identity registry/storage, claim topics and trusted issuers | 6 | ERC-3643 T-REX suite; token is also ERC-20 compatible |
+| Two bank accounts, EntryPoint, paymaster | 4 | ERC-4337; ERC-7821 batching is inherited inside each bank account |
+| Bank A, Bank B and escrow identities, plus claim issuer | 4 | ONCHAINID identities based on ERC-734/735; claim issuer extends that implementation |
+| Demo cash | 1 | ERC-20 |
+| Settlement and servicing | 1 | Custom application contract, not a separate ERC standard |
+| Artifact deployment factory | 1 | Custom setup helper, not part of trade execution |
+
+The current series has four series-bound contracts: token, compliance, market
+and paymaster. The other 13 addresses are shared, reusable or deployment-only.
+The manual-issuance migration already reused the bank accounts, cash, eligibility
+registries, identities, EntryPoint and factory rather than deploying all 17 again.
+
+For further issues, keep platform contracts and bank identities stable; share
+registries only when governance, required claims and trusted issuers agree.
+Retain independent token balances, compliance configuration and lifecycle state
+for each issue. The current paymaster hardcodes its token, cash and market, so
+it cannot sponsor a new series without replacement. A future bounded,
+governance-controlled multi-series paymaster could allow each new issue to need
+only its token, compliance and market, assuming the same platform and identities.
+That change is a design proposal, not deployed functionality.
+
+A deployment factory can make setup repeatable and atomic; it does not remove
+the underlying contracts. Proxies or clones can share implementation code and
+reduce deployment bytecode costs, but still have separate addresses and add
+implementation/governance dependencies. They should not be presented as an
+automatic way to reduce the address count. Merging contracts requires a different
+implementation and a fresh correctness/security review; this UI change does not
+alter the deployed suite or its authorization model.
+
+Sources: [ERC-3643 specification](https://eips.ethereum.org/EIPS/eip-3643),
+[T-REX suite](https://erc-3643.github.io/documentation/docs/suite/),
+[shared identity registries](https://erc-3643.github.io/documentation/docs/suite/identity-registry/),
+[ERC-4337](https://eips.ethereum.org/EIPS/eip-4337),
+[ERC-7821](https://eips.ethereum.org/EIPS/eip-7821),
+and [ONCHAINID interfaces](https://docs.onchainid.com/docs/developers/contracts/).
+
 ## Initial issue
 
 | Term | Value |
@@ -172,7 +216,21 @@ For an unissued series, verification first simulates the complete sponsored
 issuance batch on Sepolia without sending it, so the actual issuance remains
 available to the user in the app.
 
-The UI opens with one overview, a three-step settlement flow, and the next action.
+The UI opens with full-width bond terms, a three-step settlement flow, and the next action.
+The numbered walkthrough starts with Bank A issuing and offering the bonds, then
+Bank B accepting, atomic bond/cash settlement, and later coupons and maturity
+redemption. Acceptance and settlement (steps 2–3) complete in the same transaction;
+eligibility checks run within token operations rather than as a separate bank action.
+Each step highlights its supporting groups. Map badges count contracts per group;
+the total remains 17. Selecting a group switches to inspection, with a return to
+step 1 available to resume the walkthrough.
+The relationship map below connects bank instructions to settlement, bond ownership,
+cash and investor eligibility. Selecting a group highlights its connections and
+explains its business role; the account and eligibility groups also show their
+internal handoffs. These are business-level dependencies, not an exhaustive EVM
+call trace. Six groups (including the setup-only factory) account for every one
+of the 17 current addresses exactly once. Address details open on demand, filtered
+to a group or as the full inventory, rather than occupying a permanent side column.
 Trading, collateral, servicing, addresses, receipts, and sponsor maintenance open
 on demand. “How it works” explicitly explains ERC-3643, ERC-4337, ERC-7821,
 and the paymaster. Sponsor availability checks both live funding and relayer

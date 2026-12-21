@@ -15,6 +15,7 @@ import { bondDeployment } from "@/lib/bonds/config";
 import { useBondDashboard, useBondRelayerStatus } from "@/lib/bonds/hooks";
 import { useBondOperation } from "@/lib/bonds/actions";
 import { BondTools } from "./BondTools";
+import { BondContracts } from "./BondContracts";
 
 const money = (value: bigint) =>
   new Intl.NumberFormat("en-CA", {
@@ -257,29 +258,29 @@ export function BondWorkspace() {
             )}
             {view === "overview" && (
               <>
-                <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-                  <h2 className="text-2xl font-semibold tracking-tight">
-                    Canadian bond
-                  </h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                    Canadian Bank A offers bonds. Canadian Bank B pays in
-                    digital cash. The bonds and payment exchange together.
-                  </p>
-                  <dl className="mt-6 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-3">
-                    {[
-                      [issued ? "Bond issue" : "Planned bond issue", "$10 million"],
-                      ["Annual coupon", `${Number(data.couponBps) / 100}%`],
-                      ["Maturity", issued ? date(data.maturity) : "5 years from issuance"],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dt className="text-xs text-slate-500">{label}</dt>
-                        <dd className="mt-1 text-xl font-semibold tracking-tight">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
+                  <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+                    <h2 className="text-2xl font-semibold tracking-tight">
+                      Canadian bond
+                    </h2>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                      Canadian Bank A offers bonds. Canadian Bank B pays in
+                      digital cash. The bonds and payment exchange together.
+                    </p>
+                    <dl className="mt-6 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-3">
+                      {[
+                        [issued ? "Bond issue" : "Planned bond issue", "$10 million"],
+                        ["Annual coupon", `${Number(data.couponBps) / 100}%`],
+                        ["Maturity", issued ? date(data.maturity) : "5 years from issuance"],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-xs text-slate-500">{label}</dt>
+                          <dd className="mt-1 text-xl font-semibold tracking-tight">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
                 <section
                   className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"
                   aria-label="Primary bond exchange"
@@ -434,6 +435,7 @@ export function BondWorkspace() {
                     </Button>
                   )}
                 </section>
+                <BondContracts />
               </>
             )}
             <div

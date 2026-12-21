@@ -9,6 +9,7 @@ import { bondCashAbi, bondMarketAbi, bondTokenAbi } from "@/lib/bonds/abi";
 import { bondBindings, bondDeployment } from "@/lib/bonds/config";
 import { useBondDashboard } from "@/lib/bonds/hooks";
 import { useBondOperation, type BondCall } from "@/lib/bonds/actions";
+import { BondContracts } from "./BondContracts";
 
 const money = (value: bigint) =>
   new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(
@@ -728,37 +729,14 @@ export function BondTools({
           </>
         )}
         {tab === "contracts" && (
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Card
-              title="Deployed contracts"
-              subtitle="Separate from the existing XYZD deposit contracts"
-            >
-              <div className="space-y-4">
-                {[
-                  ["ERC-3643 bond token", d.token],
-                  ["Identity registry", d.registry],
-                  ["Modular compliance", d.compliance],
-                  ["Demo settlement cash", d.cash],
-                  ["DvP & servicing", d.market],
-                  ["Canadian Bank A account", d.bankA],
-                  ["Canadian Bank B account", d.bankB],
-                  ["Canonical EntryPoint v0.8", d.entryPoint],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="flex items-center justify-between gap-3 text-xs"
-                  >
-                    <span className="text-slate-500">{label}</span>
-                    <Explorer address={value} />
-                  </div>
-                ))}
-              </div>
+          <div className="space-y-6">
+            <BondContracts>
               <p className="mt-5 text-xs text-slate-400">
                 Escrow identity{" "}
                 {data.verifiedEscrow ? "verified" : "not verified"} · Token{" "}
                 {data.paused ? "paused" : "active"}
               </p>
-            </Card>
+            </BondContracts>
             <Card
               title="ERC-4337 execution receipts"
               subtitle="Signed user operations submitted through EntryPoint.handleOps"

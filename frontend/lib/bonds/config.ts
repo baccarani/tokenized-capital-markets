@@ -1,5 +1,6 @@
 import { isAddress, type Address } from "viem";
 import manifest from "./deployment.json";
+import { bondContractSections } from "./deployed-contracts";
 import {
   bankBondAccountAbi,
   bondCashAbi,
@@ -72,3 +73,16 @@ export const bondBindings = bondDeployment
 export const bondSponsor = bondDeployment?.paymaster
   ? ({ address: bondDeployment.paymaster, abi: bondPaymasterAbi } as const)
   : undefined;
+
+export const deployedBondContracts = bondDeployment
+  ? bondContractSections.map((section) => ({
+      label: section.label,
+      description: section.description,
+      contracts: section.contracts.flatMap((contract) => {
+        const address = raw[contract.key];
+        return typeof address === "string" && isAddress(address)
+          ? [{ ...contract, address: address as Address }]
+          : [];
+      }),
+    }))
+  : [];
